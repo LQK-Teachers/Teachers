@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url("https://fonts.googleapis.com/css2?family=Scheherazade+New:wght@400;700&display=swap");
+
+.arabic {
+  font-family: "Scheherazade New", "Amiri", serif;
+  direction: rtl;
+  line-height: 2;
+}
+
+@media print {
+  nav,
+  .no-print {
+    display: none !important;
+  }
+}
