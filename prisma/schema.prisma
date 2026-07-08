@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String         @id @default(cuid())
+  email          String         @unique
+  name           String?
+  // Remaining transcription credit, in seconds of audio
+  creditSeconds  Int            @default(0)
+  affiliateCode  String         @unique @default(cuid())
+  referredById   String?
+  referredBy     User?          @relation("Referrals", fields: [referredById], references: [id])
+  referrals      User[]         @relation("Referrals")
+  createdAt      DateTime       @default(now())
+  transcripts    Transcript[]
+  ledger         CreditLedger[]
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model Transcript {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  title        String
+  // upload | link | live
+  source       String
+  sourceUrl    String?
+  filePath     String?
+  // queued | processing | detecting_references | done | error
+  status       String      @default("queued")
+  error        String?
+  language     String?
+  durationSec  Int         @default(0)
+  summary      String?
+  // Organisation, mirroring MajelisNote's library facets
+  topic        String?
+  speakerName  String?     // "ustadz" facet
+  series       String?     // course / lecture series
+  institution  String?     // masjid / institution
+  createdAt    DateTime    @default(now())
+  segments     Segment[]
+  references   Reference[]
+
+  @@index([userId, createdAt])
+}
+
+model Segment {
+  id           String     @id @default(cuid())
+  transcriptId String
+  transcript   Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  startMs      Int
+  endMs        Int
+  speaker      String?
+  text         String
+
+  @@index([transcriptId, startMs])
+}
+
+model Reference {
+  id           String     @id @default(cuid())
+  transcriptId String
+  transcript   Transcript @relation(fields: [transcriptId], references: [id], onDelete: Cascade)
+  // quran | hadith
+  type         String
+  // Quran fields
+  surah        Int?
+  ayahFrom     Int?
+  ayahTo       Int?
+  // Hadith fields
+  collection   String?
+  number       String?
+  // Common
+  quotedText   String // what was said in the lecture that triggered detection
+  arabicText   String? // canonical Arabic, fetched for Quran refs
+  translation  String?
+  citation     String // human-readable, e.g. "QS Al-Baqarah 2:255" or "HR Bukhari 52"
+  confidence   Float      @default(0.5)
+  // detected | verified | rejected (user review workflow)
+  status       String     @default("detected")
+
+  @@index([transcriptId])
+}
+
+model CreditLedger {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  deltaSeconds   Int
+  // topup | usage | trial | referral_bonus | adjustment
+  reason         String
+  shopifyOrderId String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@unique([shopifyOrderId, reason, userId])
+}
+
+// Credits purchased on Shopify by an email that has no account yet.
+// Claimed automatically on first login with that email.
+model PendingCredit {
+  id             String   @id @default(cuid())
+  email          String
+  seconds        Int
+  shopifyOrderId String
+  createdAt      DateTime @default(now())
+  claimedAt      DateTime?
+
+  @@index([email])
+}
