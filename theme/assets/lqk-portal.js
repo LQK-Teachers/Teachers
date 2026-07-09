@@ -1,10 +1,9 @@
 /* LQK Teacher Portal app */
 (function(){
+  // Keep the store header (logo + navigation menu + search/account/cart) visible
+  // so teachers can navigate. Only the footer is hidden for a focused app feel.
   var SELECTORS=[
-    "sticky-header","header-group","site-header","header-wrapper",
-    ".site-header","header[role='banner']",".announcement-bar",
-    "#shopify-section-header",".header","site-footer",
-    "footer[role='contentinfo']",".site-footer",".footer"
+    "site-footer","footer[role='contentinfo']",".site-footer",".footer"
   ];
   function hide(el){
     if(el&&!el.closest(".wrap")&&!el.closest("#gate")){
