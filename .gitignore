@@ -13,3 +13,6 @@ dev.sqlite
 .cache
 npm-debug.log*
 /extensions/**/node_modules
+
+# test harness generated output
+tools/output/

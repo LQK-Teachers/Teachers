@@ -12,7 +12,12 @@ import { GoogleGenAI } from "@google/genai";
  */
 
 const TEXT_MODEL = process.env.GEMINI_TEXT_MODEL || "gemini-2.5-flash";
-const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "imagen-4.0-generate-001";
+// Image generation provider. Both require a BILLING-ENABLED key (free tier image
+// quota is 0). "imagen" = Imagen models via generateImages; "gemini" = the
+// gemini-*-image model via generateContent (IMAGE modality).
+const IMAGE_PROVIDER = (process.env.IMAGE_PROVIDER || "imagen").toLowerCase();
+const IMAGEN_MODEL = process.env.IMAGEN_MODEL || process.env.GEMINI_IMAGE_MODEL || "imagen-4.0-generate-001";
+const GEMINI_IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL_NATIVE || "gemini-2.5-flash-image";
 
 let client = null;
 function ai() {
@@ -81,14 +86,28 @@ Rules:
 }
 
 /**
- * Generate a single image with Imagen and return it as a base64 data URI
- * (so it can be embedded directly into the HTML PDF template).
+ * Generate a single image and return it as a base64 data URI (so it embeds
+ * directly into the HTML PDF template with no network fetch at render time).
+ * Uses Imagen or the Gemini native image model per IMAGE_PROVIDER.
  *
  * @returns {Promise<string>} data URI, e.g. "data:image/png;base64,...."
  */
 async function generateImage(prompt) {
+  if (IMAGE_PROVIDER === "gemini") {
+    const response = await ai().models.generateContent({
+      model: GEMINI_IMAGE_MODEL,
+      contents: prompt,
+      config: { responseModalities: ["IMAGE", "TEXT"] },
+    });
+    const parts = response?.candidates?.[0]?.content?.parts || [];
+    const img = parts.find((p) => p.inlineData?.data);
+    if (!img) throw new Error("Gemini image model returned no image data.");
+    const mime = img.inlineData.mimeType || "image/png";
+    return `data:${mime};base64,${img.inlineData.data}`;
+  }
+
   const response = await ai().models.generateImages({
-    model: IMAGE_MODEL,
+    model: IMAGEN_MODEL,
     prompt,
     config: {
       numberOfImages: 1,

@@ -16,6 +16,33 @@ function escapeHtml(str = "") {
     .replace(/'/g, "&#039;");
 }
 
+/**
+ * Customers type free-text colors ("metallic blue", "teal", "sky"), which are not
+ * all valid CSS. Map to a safe CSS color for styling; the RAW text is still used in
+ * the AI story/image prompts. Prevents an invalid gradient from silently blanking
+ * the page background.
+ */
+export function cssColor(raw = "") {
+  const s = String(raw).trim().toLowerCase();
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) return s;
+  const NAMED = new Set(["red","blue","green","teal","purple","orange","pink","yellow","brown","black","navy","gold","silver","gray","grey","cyan","magenta","maroon","olive","lime","indigo","violet","turquoise","coral","salmon","crimson"]);
+  if (NAMED.has(s)) return s;
+  const KW = [
+    [/blue|navy|sky|azure|cobalt/, "#2f5bd7"],
+    [/red|crimson|ruby|scarlet/, "#e03131"],
+    [/green|emerald|mint|forest/, "#2f9e44"],
+    [/purple|violet|lilac|lavender/, "#7048e8"],
+    [/pink|rose|magenta/, "#e64980"],
+    [/orange|amber|tangerine/, "#f76707"],
+    [/yellow|gold/, "#f0a800"],
+    [/teal|turquoise|cyan|aqua/, "#0c8599"],
+    [/brown|bronze|copper|tan/, "#8a5a2b"],
+    [/gray|grey|silver|metallic/, "#5c6b80"],
+  ];
+  for (const [re, hex] of KW) if (re.test(s)) return hex;
+  return "#3b5bdb";
+}
+
 const BASE_CSS = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
   @page { size: A4; margin: 0; }
@@ -57,7 +84,7 @@ function coverPage({ childName, subtitle, accent, imageDataUri }) {
  * BASIC tier: no AI. Pre-designed template, only the child's name is injected.
  */
 export function renderBasicWorkbook({ childName, favoriteColor }) {
-  const accent = favoriteColor?.trim() ? favoriteColor : "#4a6cf7";
+  const accent = favoriteColor?.trim() ? cssColor(favoriteColor) : "#4a6cf7";
   return `<!doctype html>
 <html><head><meta charset="utf-8"><style>${BASE_CSS}</style></head>
 <body>
@@ -105,7 +132,7 @@ export function renderPremiumWorkbook({
   coverImageDataUri,
   coloringImageDataUri,
 }) {
-  const accent = favoriteColor?.trim() ? favoriteColor : "#7a3cf7";
+  const accent = favoriteColor?.trim() ? cssColor(favoriteColor) : "#7a3cf7";
   const storyHtml = story
     .map((p) => `<p style="margin-bottom:14px;">${escapeHtml(p)}</p>`)
     .join("");
