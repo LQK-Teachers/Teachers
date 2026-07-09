@@ -1,0 +1,164 @@
+{% comment %}
+  Workbook Personalization Form — Theme App Block.
+
+  Renders the child-details form on the product page and attaches the values as
+  LINE ITEM PROPERTIES on "Add to cart", so they travel with the Shopify order
+  and are readable by the ORDERS_PAID webhook.
+
+  How the values reach the order:
+  App blocks render OUTSIDE the theme's product <form>. We therefore locate the
+  nearest add-to-cart form (form[action*="/cart/add"]) and keep hidden
+  <input name="properties[...]"> fields inside it in sync with these inputs.
+  Any input named properties[Label] inside the add-to-cart form becomes a line
+  item property on the resulting order.
+
+  The property NAMES below (Child's First Name, Age, Favorite Color,
+  Favorite Theme) are what the backend's tier.server.js matches on — keep them
+  aligned if you rename.
+{% endcomment %}
+
+{%- assign uid = block.id -%}
+
+<div class="lqk-workbook-form" id="lqk-wb-{{ uid }}" data-lqk-block="{{ uid }}">
+  {% if block.settings.heading != blank %}
+    <h3 class="lqk-wb__heading">{{ block.settings.heading }}</h3>
+  {% endif %}
+  {% if block.settings.subheading != blank %}
+    <p class="lqk-wb__subheading">{{ block.settings.subheading }}</p>
+  {% endif %}
+
+  <div class="lqk-wb__grid">
+    <label class="lqk-wb__field">
+      <span>{{ block.settings.label_name }} <em aria-hidden="true">*</em></span>
+      <input type="text" data-lqk-prop="Child's First Name"
+             maxlength="40" required
+             placeholder="{{ block.settings.placeholder_name }}" />
+    </label>
+
+    <label class="lqk-wb__field">
+      <span>{{ block.settings.label_age }} <em aria-hidden="true">*</em></span>
+      <input type="number" data-lqk-prop="Age" min="1" max="17" required
+             placeholder="e.g. 6" />
+    </label>
+
+    {% if block.settings.show_premium_fields %}
+      <label class="lqk-wb__field">
+        <span>{{ block.settings.label_color }}</span>
+        <input type="text" data-lqk-prop="Favorite Color" maxlength="30"
+               placeholder="{{ block.settings.placeholder_color }}" />
+      </label>
+
+      <label class="lqk-wb__field">
+        <span>{{ block.settings.label_theme }}</span>
+        <input type="text" data-lqk-prop="Favorite Theme" maxlength="40"
+               placeholder="{{ block.settings.placeholder_theme }}" />
+      </label>
+    {% endif %}
+  </div>
+
+  <p class="lqk-wb__error" data-lqk-error hidden>
+    Please fill in your child's name and age before adding to cart.
+  </p>
+</div>
+
+<style>
+  .lqk-workbook-form { margin: 16px 0; padding: 18px; border: 1px solid #e6e6ef;
+    border-radius: 12px; background: {{ block.settings.bg_color }}; }
+  .lqk-wb__heading { margin: 0 0 4px; font-size: 1.05rem; }
+  .lqk-wb__subheading { margin: 0 0 12px; opacity: .7; font-size: .9rem; }
+  .lqk-wb__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 480px) { .lqk-wb__grid { grid-template-columns: 1fr; } }
+  .lqk-wb__field { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
+  .lqk-wb__field em { color: #d33; font-style: normal; }
+  .lqk-wb__field input { padding: 10px 12px; border: 1px solid #cfcfe0;
+    border-radius: 8px; font-size: .95rem; }
+  .lqk-wb__field input:focus { outline: 2px solid {{ block.settings.accent_color }}; }
+  .lqk-wb__error { color: #d33; font-size: .85rem; margin-top: 10px; }
+</style>
+
+<script>
+  (function () {
+    var root = document.getElementById("lqk-wb-{{ uid }}");
+    if (!root) return;
+
+    // Find the add-to-cart form this block belongs to.
+    function findCartForm() {
+      var form = root.closest('form[action*="/cart/add"]');
+      if (form) return form;
+      // Fallback: first add-to-cart form on the page (works for most OS 2.0 themes).
+      return document.querySelector('form[action*="/cart/add"]');
+    }
+
+    var inputs = root.querySelectorAll("[data-lqk-prop]");
+    var errorEl = root.querySelector("[data-lqk-error]");
+
+    // Keep a hidden mirror input inside the cart form for each field.
+    function syncField(input, form) {
+      var propName = input.getAttribute("data-lqk-prop");
+      var hiddenName = "properties[" + propName + "]";
+      var hidden = form.querySelector(
+        'input[type="hidden"][name="' + hiddenName.replace(/"/g, '\\"') + '"]'
+      );
+      if (!hidden) {
+        hidden = document.createElement("input");
+        hidden.type = "hidden";
+        hidden.name = hiddenName;
+        form.appendChild(hidden);
+      }
+      hidden.value = input.value || "";
+    }
+
+    function syncAll() {
+      var form = findCartForm();
+      if (!form) return;
+      inputs.forEach(function (input) { syncField(input, form); });
+    }
+
+    inputs.forEach(function (input) {
+      input.addEventListener("input", syncAll);
+      input.addEventListener("change", syncAll);
+    });
+
+    // Validate required fields before add-to-cart submits.
+    var form = findCartForm();
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        syncAll();
+        var required = root.querySelectorAll("[data-lqk-prop][required]");
+        var missing = false;
+        required.forEach(function (input) {
+          if (!input.value.trim()) missing = true;
+        });
+        if (missing) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (errorEl) errorEl.hidden = false;
+          root.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    }
+
+    syncAll();
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Workbook form",
+  "target": "section",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Personalize your child's workbook" },
+    { "type": "text", "id": "subheading", "label": "Subheading", "default": "Tell us about your little learner" },
+    { "type": "checkbox", "id": "show_premium_fields", "label": "Show color & theme fields (Premium tier)", "default": true },
+    { "type": "text", "id": "label_name", "label": "Name field label", "default": "Child's first name" },
+    { "type": "text", "id": "placeholder_name", "label": "Name placeholder", "default": "e.g. Ayesha" },
+    { "type": "text", "id": "label_age", "label": "Age field label", "default": "Age" },
+    { "type": "text", "id": "label_color", "label": "Color field label", "default": "Favorite color" },
+    { "type": "text", "id": "placeholder_color", "label": "Color placeholder", "default": "e.g. teal" },
+    { "type": "text", "id": "label_theme", "label": "Theme field label", "default": "Favorite theme / interest" },
+    { "type": "text", "id": "placeholder_theme", "label": "Theme placeholder", "default": "e.g. space, animals, gardens" },
+    { "type": "color", "id": "accent_color", "label": "Accent color", "default": "#4a6cf7" },
+    { "type": "color", "id": "bg_color", "label": "Background color", "default": "#fbfbff" }
+  ]
+}
+{% endschema %}

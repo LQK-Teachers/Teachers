@@ -1,0 +1,10 @@
+api_version = "2024-10"
+
+[[extensions]]
+name = "Workbook Personalization Form"
+handle = "workbook-form"
+type = "theme"
+
+# This is a Theme App Extension. After `npm run deploy`, add the
+# "Workbook personalization form" App Block to your product template via the
+# theme editor (Online Store > Customize > Add block).

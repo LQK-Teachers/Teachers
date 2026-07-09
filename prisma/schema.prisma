@@ -1,0 +1,57 @@
+// Prisma schema.
+// Two responsibilities:
+//   1. Session   — required by @shopify/shopify-app-session-storage-prisma to persist
+//                  the Shopify OAuth session (this is standard Remix-template boilerplate).
+//   2. OrderJob  — our own log of every workbook generation, so the app admin page and
+//                  webhook handler have a durable local record (in addition to Google Sheets).
+//                  Also gives us idempotency: we never generate the same order twice.
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Session {
+  id            String    @id
+  shop          String
+  state         String
+  isOnline      Boolean   @default(false)
+  scope         String?
+  expires       DateTime?
+  accessToken   String
+  userId        BigInt?
+  firstName     String?
+  lastName      String?
+  email         String?
+  accountOwner  Boolean   @default(false)
+  locale        String?
+  collaborator  Boolean?  @default(false)
+  emailVerified Boolean?  @default(false)
+}
+
+model OrderJob {
+  id             String   @id @default(cuid())
+  shop           String
+  orderId        String // Shopify numeric order id, e.g. "5123456789012"
+  orderName      String // human-facing, e.g. "#1042"
+  customerEmail  String
+  childName      String
+  childAge       String
+  favoriteColor  String
+  favoriteTheme  String
+  tier           String // "BASIC" | "PREMIUM"
+  status         String   @default("PENDING") // PENDING | GENERATING | DELIVERED | FAILED
+  driveFileId    String?
+  driveLink      String?
+  errorMessage   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Guarantees idempotency: one job per order per shop even if Shopify re-delivers the webhook.
+  @@unique([shop, orderId])
+  @@index([shop, status])
+}

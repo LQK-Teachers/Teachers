@@ -1,0 +1,42 @@
+# Shopify app configuration.
+# Run `npm run config:link` locally to bind this to YOUR app (fills in client_id
+# and application_url automatically). The values below are placeholders/documentation.
+#
+# Learn more: https://shopify.dev/docs/apps/tools/cli/configuration
+
+client_id = "REPLACE_WITH_YOUR_CLIENT_ID"
+name = "LQK Workbook Generator"
+handle = "lqk-workbook-generator"
+application_url = "https://REPLACE-WITH-YOUR-CLOUD-RUN-URL.a.run.app"
+embedded = true
+
+[build]
+include_config_on_deploy = true
+
+[access_scopes]
+# read_orders lets the ORDERS_PAID webhook payload include line item properties.
+# read_products lets us resolve product/variant to determine Basic vs Premium tier.
+scopes = "read_orders,read_products"
+
+[auth]
+redirect_urls = [
+  "https://REPLACE-WITH-YOUR-CLOUD-RUN-URL.a.run.app/auth/callback",
+  "https://REPLACE-WITH-YOUR-CLOUD-RUN-URL.a.run.app/auth/shopify/callback",
+  "https://REPLACE-WITH-YOUR-CLOUD-RUN-URL.a.run.app/api/auth/callback"
+]
+
+# Webhooks are subscribed in code (app/shopify.server.js) AND declared here so
+# they are registered on `shopify app deploy`. orders/paid is the core trigger.
+[webhooks]
+api_version = "2024-10"
+
+  [[webhooks.subscriptions]]
+  topics = [ "orders/paid" ]
+  uri = "/webhooks/orders/paid"
+
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+[pos]
+embedded = false
